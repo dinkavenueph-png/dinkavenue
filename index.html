@@ -97,9 +97,10 @@ function render(){
   h+='<h2>Upload <span>your receipt.</span></h2><div class="card"><label>Your name</label><input id="nm" value="'+esc(S.name)+'" placeholder="Sam Rivera"><label>Mobile number (we’ll text your confirmation)</label><input id="ph" type="tel" inputmode="tel" value="'+esc(S.phone)+'" placeholder="09XX XXX XXXX"><label>Payment receipt (screenshot)</label><input id="fl" type="file" accept="image/*">'+(S.fileData?'<img class="rc" src="'+S.fileData+'">':'')+'</div><div class="row"><button class="btn ghost" data-a="to3">Back</button><button class="btn" data-a="submit">Submit for review</button></div>';
  }
  if(S.step===5){
-  h+='<h1>Request<br><span>sent.</span></h1><div class="card"><span class="pill">Waiting for staff to confirm</span><p>Your reference is <b>'+S.ref+'</b>. We’ll check your receipt and text <b>'+esc(S.phone)+'</b> once your booking is confirmed. Questions? Call or text '+OWNER_PHONE+'.</p></div><button class="btn" data-a="again">Book another</button>';
+  h+='<h1>Request<br><span>sent.</span></h1><div class="card"><span class="pill">Waiting for staff to confirm</span><p>Your reference is <b>'+S.ref+'</b>. We’ll check your receipt and text <b>'+esc(S.phone)+'</b> once your booking is confirmed. Questions? Call or text '+OWNER_PHONE+'.</p><p class="mute">Taking you back to the home page in <b id="cd">8</b>s…</p></div><button class="btn" data-a="again">Back to home now</button>';
  }
  app.innerHTML=h;
+ if(S.step===5){var n=8;tick=setInterval(function(){n--;var c=$("#cd");if(c)c.textContent=n;if(n<=0){clearInterval(tick);resetHome()}},1000)}
  if(S.step===3){var f=function(){var r=Math.max(0,S.holdEnd-Date.now());if(!r){S.msg="Your hold expired. Please pick your time again.";S.step=2;S.slots=[];render();return}var s=Math.ceil(r/1000),e=$("#tm");if(e)e.textContent="Held for you · "+Math.floor(s/60)+":"+("0"+s%60).slice(-2)};f();tick=setInterval(f,1000)}
 }
 function smsLink(b,ok){var t=ok?"Hi "+b.name+", your Dink Avenue booking ("+b.ref+") is CONFIRMED: "+b.court+", "+b.label+", "+hr(b.slots[0])+" - "+hr(b.slots[b.slots.length-1]+1)+". See you on the court!":"Hi "+b.name+", we couldn't verify the payment for booking "+b.ref+". Please text us at "+OWNER_PHONE+".";
@@ -128,7 +129,7 @@ document.addEventListener("click",function(e){
  if(a==="submit"){S.name=$("#nm").value.trim();S.phone=$("#ph").value.replace(/[\s-]/g,"");
   if(!S.name||!/^(09|\+639)\d{9}$/.test(S.phone)||!S.fileData){S.msg="Please add your name, a valid PH mobile number (09XXXXXXXXX), and your receipt.";render();return}
   t.disabled=true;t.textContent="Sending…";submit();return}
- if(a==="again"){S.step=1;S.date=null;S.slots=[];S.court=null;S.file=null;S.fileData=null;watchSlots()}
+ if(a==="again"){resetHome();return}
  if(a==="login"){auth.signInWithEmailAndPassword($("#se").value,$("#sp").value).catch(function(er){S.msg="Sign-in failed: "+er.message;render()});return}
  if(a==="logout"){auth.signOut();return}
  if(a==="apr"||a==="rej"){var b=bookings[+t.dataset.i],ok=a==="apr";
@@ -148,6 +149,7 @@ function submit(){
  var done=false,to=setTimeout(function(){if(!done){done=true;S.msg="Can’t reach the database. Check that Firestore is created in Firebase, then try again.";render()}},15000);
  bt.commit().then(function(){if(done)return;done=true;clearTimeout(to);S.ref=ref;S.step=5;render()}).catch(function(er){if(done)return;done=true;clearTimeout(to);S.msg=er.code==="permission-denied"?"Not saved ("+er.code+"). Either someone just booked those hours, or the Firestore rules aren’t published yet.":"Not saved: "+(er.code||er.message);render()});
 }
+function resetHome(){S.step=1;S.date=null;S.slots=[];S.court=null;S.file=null;S.fileData=null;S.name="";S.phone="";S.msg="";watchSlots();render();window.scrollTo(0,0)}
 function setMode(m){S.mode=m;$("#tc").className=m==="cust"?"on":"";$("#ts").className=m==="staff"?"on":"";render()}
 $("#tc").onclick=function(){setMode("cust")};$("#ts").onclick=function(){setMode("staff")};
 if(cfgOk)auth.onAuthStateChanged(function(u){S.user=u;if(unsubB)unsubB();if(u)unsubB=db.collection("bookings").orderBy("createdAt","desc").onSnapshot(function(s){bookings=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});if(S.mode==="staff")render()},function(e){S.msg="Not allowed: "+e.message;if(S.mode==="staff")render()});else bookings=[];if(S.mode==="staff")render()});
